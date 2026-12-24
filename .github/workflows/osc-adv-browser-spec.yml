@@ -19,6 +19,16 @@ on:
         required: false
         default: "1"
         type: string
+      project:
+        description: "Playwright project the spec belongs to (chromium, measurement, ...)"
+        required: false
+        default: "chromium"
+        type: string
+      grep:
+        description: "Run only the tests whose title matches this pattern (default: all)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -62,4 +72,6 @@ jobs:
         env:
           SPEC: ${{ inputs.spec }}
           REPEATS: ${{ inputs.repeats }}
-        run: npx playwright test "$SPEC" --project=chromium --workers=1 --repeat-each="$REPEATS" --reporter=list
+          PROJECT: ${{ inputs.project }}
+          GREP: ${{ inputs.grep }}
+        run: npx playwright test "$SPEC" --project="$PROJECT" --no-deps --workers=1 --repeat-each="$REPEATS" --grep="$GREP" --reporter=list
