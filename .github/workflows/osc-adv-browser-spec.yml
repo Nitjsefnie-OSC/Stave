@@ -1,0 +1,65 @@
+# Runs one browser spec of this repository against one or more commits, one job
+# each, in a single dispatch. workflow_dispatch only; it lives on the fork's
+# default branch and is never part of an upstream contribution.
+name: OSC ADV browser spec
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_refs:
+        description: 'JSON array of refs or SHAs to test, e.g. ["<sha>", "<sha>"]'
+        required: true
+        type: string
+      spec:
+        description: "Spec path relative to packages/app"
+        required: true
+        type: string
+      repeats:
+        description: "How many times each test runs"
+        required: false
+        default: "1"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  spec:
+    name: ${{ matrix.ref }} browser spec
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ${{ fromJSON(inputs.target_refs) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          fetch-depth: 0
+
+      - name: Provenance
+        run: |
+          echo "checked-out SHA: $(git rev-parse HEAD)"
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm turbo run build --filter=@stave/app
+
+      - name: Install Chromium
+        run: pnpm --filter @stave/app exec playwright install --with-deps chromium
+
+      - name: Run the spec
+        working-directory: packages/app
+        env:
+          SPEC: ${{ inputs.spec }}
+          REPEATS: ${{ inputs.repeats }}
+        run: npx playwright test "$SPEC" --project=chromium --workers=1 --repeat-each="$REPEATS" --reporter=list
